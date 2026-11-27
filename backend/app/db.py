@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     type TEXT NOT NULL,
     params JSONB NOT NULL,
-    status TEXT NOT NULL DEFAULT 'queued',   -- queued | running | done | failed | cancelled
+    status TEXT NOT NULL DEFAULT 'queued',
     progress REAL NOT NULL DEFAULT 0,
     stage TEXT NOT NULL DEFAULT 'У черзі',
     result JSONB,
@@ -80,7 +80,6 @@ def cursor():
 
 
 def init_schema():
-    # advisory lock - кілька серверів можуть стартувати одночасно
     with cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(42)")
         cur.execute(SCHEMA)

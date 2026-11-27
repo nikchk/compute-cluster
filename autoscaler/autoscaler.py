@@ -1,10 +1,3 @@
-"""Горизонтальне масштабування: запускає/зупиняє контейнери app-серверів залежно від навантаження.
-
-Правила:
-  * є черга і вільних слотів немає довше UP_AFTER секунд  -> +1 сервер (не більше MAX_SERVERS);
-  * черги немає, а динамічний сервер простоює DOWN_AFTER секунд -> позначаємо draining,
-    коли на ньому завершаться задачі - контейнер зупиняється.
-Статичні сервери (з docker-compose) ніколи не зупиняються."""
 import os
 import time
 
@@ -76,7 +69,7 @@ def stop(name):
         pass
 
 
-pending: dict[str, float] = {}     # контейнери, що стартують, але ще не зареєструвались
+pending: dict[str, float] = {}
 pressure_since = None
 idle_since = None
 
@@ -95,7 +88,6 @@ while True:
     active = [s for s in servers if not s["draining"]]
     free = sum(s["capacity"] - s["running"] for s in active)
 
-    # ---- масштабування вгору
     if queued > 0 and free <= 0:
         pressure_since = pressure_since or now
         idle_since = None
@@ -116,7 +108,6 @@ while True:
     else:
         pressure_since = None
 
-    # ---- масштабування вниз
     dyn_idle = [s for s in active if s["dynamic"] and s["running"] == 0]
     if queued == 0 and dyn_idle:
         idle_since = idle_since or now

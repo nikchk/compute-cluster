@@ -1,13 +1,3 @@
-"""Диспетчер задач application-сервера.
-
-Кожен сервер:
-  * реєструється в таблиці servers і шле heartbeat (CPU/RAM/кількість задач);
-  * забирає задачі з спільної черги в PostgreSQL (SELECT ... FOR UPDATE SKIP LOCKED),
-    поки є вільні слоти (SERVER_CAPACITY);
-  * виконує кожну задачу в окремому процесі, стежить за прогресом, скасуванням
-    та ліміт часу;
-  * якщо інший сервер «помер» - повертає його задачі назад у чергу.
-"""
 import logging
 import multiprocessing as mp
 import threading
@@ -41,7 +31,6 @@ class Worker(threading.Thread):
         self.draining = False
         self._last_hb = 0.0
 
-    # ---------- реєстрація ----------
     def register(self):
         with db.cursor() as cur:
             cur.execute("""UPDATE tasks SET status='queued', server_id=NULL, progress=0,
@@ -71,7 +60,6 @@ class Worker(threading.Thread):
                 log.exception("worker tick failed")
             self.stop_ev.wait(0.3)
 
-    # ---------- heartbeat / відновлення ----------
     def _heartbeat(self):
         self._last_hb = time.time()
         with db.cursor() as cur:
@@ -79,12 +67,11 @@ class Worker(threading.Thread):
                            RETURNING draining""",
                         (len(self.running), psutil.cpu_percent(None), psutil.virtual_memory().percent, SERVER_ID))
             row = cur.fetchone()
-            if row is None:  # запис видалено (наприклад автоскейлером) - реєструємось знову
+            if row is None:
                 cur.execute("""INSERT INTO servers(id,capacity,running,dynamic) VALUES (%s,%s,%s,%s)
                                ON CONFLICT DO NOTHING""", (SERVER_ID, SERVER_CAPACITY, len(self.running), DYNAMIC))
             else:
                 self.draining = row["draining"]
-            # виявлення мертвих серверів
             cur.execute("""DELETE FROM servers WHERE heartbeat < now() - interval '15 seconds' AND id <> %s
                            RETURNING id""", (SERVER_ID,))
             dead = [r["id"] for r in cur.fetchall()]
@@ -95,7 +82,6 @@ class Worker(threading.Thread):
                 cur.execute("INSERT INTO events(message) VALUES (%s)",
                             (f"Сервер(и) {', '.join(dead)} не відповідають - їх задачі повернуто в чергу",))
 
-    # ---------- взяття задач ----------
     def _claim(self):
         while len(self.running) < SERVER_CAPACITY and not self.stop_ev.is_set():
             with db.cursor() as cur:
@@ -114,7 +100,6 @@ class Worker(threading.Thread):
             self.running[task["id"]] = {"proc": proc, "conn": reader, "started": time.time(),
                                         "last_db": 0.0, "progress": 0.0, "stage": "Запуск обчислення"}
 
-    # ---------- нагляд за процесами ----------
     def _supervise(self):
         for tid, t in list(self.running.items()):
             finished = None
@@ -142,7 +127,7 @@ class Worker(threading.Thread):
                     cur.execute("""UPDATE tasks SET progress=%s, stage=%s WHERE id=%s AND status='running'
                                    RETURNING cancel_requested""", (t["progress"], t["stage"], tid))
                     row = cur.fetchone()
-                if row is None:          # задачу змінили ззовні
+                if row is None:
                     kill(t["proc"]); del self.running[tid]
                 elif row["cancel_requested"]:
                     self._finish(tid, t, "cancelled", None, None)
@@ -165,7 +150,6 @@ class Worker(threading.Thread):
                 cur.execute("""UPDATE tasks SET status='failed', stage='Помилка', error=%s, finished_at=now()
                                WHERE id=%s AND status='running'""", (error, tid))
 
-    # ---------- завершення ----------
     def shutdown(self):
         self.stop_ev.set()
         self.join(5)

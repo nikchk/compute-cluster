@@ -1,6 +1,3 @@
-"""Власне обчислення: розв'язування СЛАР методом Гауса. Виконується в окремому ОС-процесі
-(його можна примусово вбити при скасуванні/перевищенні часу).
-Прогрес передається батьківському процесу через Pipe."""
 import time
 
 
@@ -46,7 +43,7 @@ def child_main(task_type, params, conn):
         conn.send(("result", result))
     except MemoryError:
         conn.send(("error", "Не вистачило пам'яті"))
-    except Exception as e:  # noqa
+    except Exception as e:
         conn.send(("error", f"{type(e).__name__}: {e}"))
     finally:
         conn.close()

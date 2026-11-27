@@ -37,11 +37,10 @@ app = FastAPI(title="Compute cluster", lifespan=lifespan)
 @app.middleware("http")
 async def add_server_header(request: Request, call_next):
     resp = await call_next(request)
-    resp.headers["X-Served-By"] = SERVER_ID      # видно, який сервер обробив запит
+    resp.headers["X-Served-By"] = SERVER_ID
     return resp
 
 
-# ---------------------------------------------------------------- auth
 class Credentials(BaseModel):
     username: str = Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$")
     password: str = Field(min_length=6, max_length=128)
@@ -69,7 +68,6 @@ def login(c: Credentials):
     return {"token": make_token(user), "username": user["username"], "is_admin": user["is_admin"]}
 
 
-# ---------------------------------------------------------------- tasks
 @app.get("/api/limits")
 def limits():
     return {"tasks": TASKS, "max_task_seconds": MAX_TASK_SECONDS, "max_active_per_user": MAX_ACTIVE_PER_USER,
@@ -77,7 +75,6 @@ def limits():
 
 
 def queue_info(cur, task: dict) -> dict | None:
-    """Позиція в черзі та орієнтовний час очікування."""
     if task["status"] != "queued":
         return None
     cur.execute("SELECT count(*) AS c FROM tasks WHERE status='queued' AND (created_at,id) < (%s,%s)",
@@ -121,14 +118,13 @@ def create_task(body: NewTask, user: dict = Depends(current_user)):
     except ValueError as e:
         raise HTTPException(422, str(e))
     with db.cursor() as cur:
-        cur.execute("SELECT pg_advisory_xact_lock(%s)", (user["id"],))  # серіалізація запитів одного користувача
+        cur.execute("SELECT pg_advisory_xact_lock(%s)", (user["id"],))
         cur.execute("SELECT count(*) AS c FROM tasks WHERE user_id=%s AND status IN ('queued','running')", (user["id"],))
         if cur.fetchone()["c"] >= MAX_ACTIVE_PER_USER:
             raise HTTPException(429, f"Ліміт: не більше {MAX_ACTIVE_PER_USER} активних задач одночасно")
         cur.execute("SELECT count(*) AS c FROM tasks WHERE status='queued'")
         if cur.fetchone()["c"] >= MAX_QUEUE_LENGTH:
             raise HTTPException(503, "Черга переповнена, спробуйте пізніше")
-        # обмеження історії: видаляємо найстаріші завершені записи
         cur.execute("""DELETE FROM tasks WHERE id IN (
                          SELECT id FROM tasks WHERE user_id=%s AND status NOT IN ('queued','running')
                          ORDER BY created_at DESC OFFSET %s)""", (user["id"], MAX_HISTORY_PER_USER - 1))
@@ -186,7 +182,6 @@ def delete_task(task_id: int, user: dict = Depends(current_user)):
     return {"deleted": True}
 
 
-# ---------------------------------------------------------------- admin
 @app.get("/api/admin/overview")
 def admin_overview(_: dict = Depends(admin_user)):
     with db.cursor() as cur:

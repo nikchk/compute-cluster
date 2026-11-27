@@ -17,7 +17,6 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------------- авторизація
 async function auth(kind) {
   $("#authMsg").textContent = "";
   try {
@@ -46,11 +45,10 @@ async function start() {
   refresh(); timer = setInterval(refresh, 1000);
 }
 
-// ---------------- форма + валідація на клієнті
 function buildForm() {
   const sel = $("#type");
   sel.innerHTML = Object.entries(limits.tasks).map(([k, v]) => `<option value="${k}">${esc(v.title)}</option>`).join("");
-  const single = Object.keys(limits.tasks).length === 1;      // одна задача - вибір типу не потрібен
+  const single = Object.keys(limits.tasks).length === 1;
   sel.classList.toggle("hidden", single); sel.previousElementSibling.classList.toggle("hidden", single);
   $("#taskTitle").textContent = single ? Object.values(limits.tasks)[0].title : "";
   sel.onchange = renderFields; renderFields();
@@ -96,7 +94,6 @@ $("#btnRun").onclick = async () => {
   } catch (e) { $("#runMsg").className = "msg err"; $("#runMsg").textContent = e.message; }
 };
 
-// ---------------- список задач
 const fmtEta = s => s == null ? "невідомо (немає активних серверів)" : s < 5 ? "кілька секунд" : s < 90 ? `~${Math.round(s)} с` : `~${Math.round(s / 60)} хв`;
 const paramsStr = p => Object.entries(p).map(([k, v]) => `${k}=${v}`).join(" ");
 
@@ -104,7 +101,6 @@ async function refresh() {
   let list; try { list = await api("/tasks"); } catch { return; }
   const box = $("#tasks");
   if (!list.length) { box.innerHTML = `<div class="hint">Задач ще немає — запустіть першу.</div>`; return; }
-  // не перемальовуємо відкриті результати, оновлюємо лише статус
   box.innerHTML = list.map(t => {
     const active = t.status === "queued" || t.status === "running";
     const q = t.queue;

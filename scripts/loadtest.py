@@ -1,6 +1,3 @@
-"""Навантажувальний тест: реєструє кількох користувачів і одночасно ставить важкі задачі,
-щоб показати балансування, чергу з ETA та автоскейлінг.
-Запуск:  pip install requests && python scripts/loadtest.py --users 6 --per-user 3"""
 import argparse
 import collections
 import random

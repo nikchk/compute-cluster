@@ -12,14 +12,13 @@ services:
       interval: 3s
       retries: 20
 
-  # Application-сервери: 2 репліки одразу, автоскейлер додає до MAX_SERVERS
   app:
     build: ./backend
     image: lab-app:latest
     environment: &appenv
       DATABASE_URL: postgresql://app:app@db:5432/app
       SECRET_KEY: ${SECRET_KEY:-dev-secret-change-me}
-      SERVER_CAPACITY: 2          # задач одночасно на один сервер
+      SERVER_CAPACITY: 2
       MAX_TASK_SECONDS: 120
       MAX_ACTIVE_PER_USER: 3
       MAX_HISTORY_PER_USER: 20
@@ -31,7 +30,6 @@ services:
     deploy:
       replicas: 2
 
-  # Load balancer + HTTPS termination
   nginx:
     build: ./nginx
     ports:
