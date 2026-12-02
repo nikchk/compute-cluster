@@ -27,11 +27,4 @@ def validate(task_type: str, params: dict) -> dict:
         if val != val or not (f["min"] <= val <= f["max"]):
             raise ValueError(f"«{f['label']}»: допустимий діапазон {f['min']}…{f['max']}")
         clean[name] = val
-    prod = spec.get("product")
-    if prod:
-        total = 1
-        for name in prod["fields"]:
-            total *= clean[name]
-        if total > prod["max"]:
-            raise ValueError(f"Задача надто трудомістка: {prod['label']} = {total:,} > {prod['max']:,}")
     return clean
